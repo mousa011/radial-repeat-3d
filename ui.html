@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<style>
+html, body {
+  margin: 0;
+  background: var(--figma-color-bg);
+  color: var(--figma-color-text);
+  direction: ltr;
+  text-align: left;
+  font-family: var(--font-family, Inter, system-ui, sans-serif);
+}
+
+.gap-controls, .angle-controls {
+  display: grid;
+  align-items: center;
+  gap: var(--spacer-2, 8px);
+  min-inline-size: 0;
+}
+
+.gap-controls {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.angle-controls {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.gap-controls > *, .angle-controls > * {
+  min-inline-size: 0;
+}
+
+.plugin-number, .plugin-select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 24px;
+  padding-inline: var(--spacer-2, 8px);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--figma-color-bg-secondary);
+  color: var(--figma-color-text);
+  font: inherit;
+}
+
+.plugin-select {
+  border-color: var(--figma-color-border);
+  background: var(--figma-color-bg);
+}
+
+.plugin-number:focus, .plugin-select:focus {
+  outline: 2px solid var(--figma-color-border-selected);
+  outline-offset: -2px;
+}
+
+#plugin-root .plugin-number {
+  appearance: textfield;
+  box-sizing: border-box;
+  block-size: 24px;
+  padding-block: 0;
+}
+
+.plugin-number::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+fig-input-number > [slot="prepend"] {
+  order: -1;
+  padding-inline: var(--spacer-2, 8px) var(--spacer-1, 4px);
+  color: var(--figma-color-text-secondary);
+}
+
+.help {
+  margin: 0;
+  color: var(--figma-color-text-secondary);
+}
+
+#status {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+<body>
+<div id="plugin-root">
+  <fig-content>
+    <fig-group name="Layout">
+      <fig-field>
+        <label for="count">Count</label>
+        <fig-input-number id="count" aria-label="Count" value="6" min="3" max="48" step="1" full></fig-input-number>
+      </fig-field>
+      <fig-field>
+        <label for="radius">Radius (px)</label>
+        <fig-input-number id="radius" aria-label="Radius" value="158.1" min="30" max="2000" step="0.1" units="px" full></fig-input-number>
+      </fig-field>
+      <fig-field>
+        <label for="gap">Gap</label>
+        <div class="gap-controls">
+          <input id="gap" class="plugin-number" type="number" value="0" min="0" max="2000" step="any" inputmode="decimal" aria-describedby="gap-help">
+          <select id="gap-unit" class="plugin-select" aria-label="Gap unit">
+            <option value="px">Pixels</option>
+            <option value="units">Units</option>
+          </select>
+        </div>
+      </fig-field>
+      <fig-field>
+        <p class="help" id="gap-help">Adds space between cards by widening the ring.</p>
+      </fig-field>
+    </fig-group>
+
+    <fig-group name="3D rotation">
+      <fig-field>
+        <div class="angle-controls" role="group" aria-label="Rotation angles">
+          <fig-input-number id="rotate-x" aria-label="Rotate X" value="0" min="-360" max="360" step="0.01" units="°" full>
+            <span slot="prepend">X</span>
+          </fig-input-number>
+          <fig-input-number id="rotate-y" aria-label="Rotate Y" value="0" min="-360" max="360" step="0.01" units="°" full>
+            <span slot="prepend">Y</span>
+          </fig-input-number>
+          <fig-input-number id="rotate-z" aria-label="Rotate Z" value="0" min="-360" max="360" step="0.01" units="°" full>
+            <span slot="prepend">Z</span>
+          </fig-input-number>
+        </div>
+      </fig-field>
+    </fig-group>
+
+    <fig-group name="Motion">
+      <fig-field>
+        <label for="spin-axis">Spin axis</label>
+        <select id="spin-axis" class="plugin-select" aria-label="Spin axis">
+          <option value="X">X</option>
+          <option value="Y" selected>Y</option>
+          <option value="Z">Z</option>
+        </select>
+      </fig-field>
+      <fig-field>
+        <label for="spin-direction">Direction</label>
+        <select id="spin-direction" class="plugin-select" aria-label="Direction">
+          <option value="forward" selected>Forward</option>
+          <option value="reverse">Reverse</option>
+        </select>
+      </fig-field>
+      <fig-field>
+        <label for="spin-duration">Duration (s)</label>
+        <input id="spin-duration" class="plugin-number" type="number" value="4" min="0.5" max="30" step="0.1" inputmode="decimal">
+      </fig-field>
+      <fig-field>
+        <p class="help">Adds one full turn to the Figma Motion timeline.</p>
+      </fig-field>
+      <fig-field>
+        <fig-button id="spin" variant="secondary" full disabled>Add spin</fig-button>
+      </fig-field>
+    </fig-group>
+  </fig-content>
+
+  <fig-footer>
+    <label id="status" role="status" aria-live="polite">Select the cards on the canvas.</label>
+    <fig-button id="run" type="submit" disabled>Create ring</fig-button>
+  </fig-footer>
+</div>
+<script>
+const count = document.getElementById('count')
+const radius = document.getElementById('radius')
+const gap = document.getElementById('gap')
+const gapUnit = document.getElementById('gap-unit')
+const gapHelp = document.getElementById('gap-help')
+const status = document.getElementById('status')
+const run = document.getElementById('run')
+const spin = document.getElementById('spin')
+const axes = ['rotate-x', 'rotate-y', 'rotate-z'].map(id => document.getElementById(id))
+const spinAxis = document.getElementById('spin-axis')
+const spinDirection = document.getElementById('spin-direction')
+const spinDuration = document.getElementById('spin-duration')
+const enterFields = [count, radius, gap, ...axes, spinDuration]
+const post = (message) => parent.postMessage({pluginMessage: message}, '*')
+let mode = 'idle'
+let busy = null
+let enterApplyScheduled = false
+let loadingValues = false
+let lastSize = 0
+let unitWidth = 1
+let previousUnit = 'px'
+let ringId = null
+let pendingGapUpdate = false
+const maxGapPixels = 2000
+function readNumber(control) {
+  const value = control.value
+  return value === null || value === undefined || String(value).trim() === '' ? NaN : Number(value)
+}
+function writeNumber(control, value) {
+  control.setAttribute('value', String(value))
+  control.value = Number(value)
+}
+
+function writeGap(value) {
+  gap.value = Number.isFinite(value) ? String(value) : ''
+}
+
+function gapLimit() {
+  return previousUnit === 'units' ? maxGapPixels / unitWidth : maxGapPixels
+}
+
+function roundGap(value) {
+  const precision = previousUnit === 'units' ? 100000000 : 100
+  const limit = Math.floor(gapLimit() * precision) / precision
+  return Math.max(0, Math.min(Math.round(value * precision) / precision, limit))
+}
+
+function commitGap() {
+  if (loadingValues || mode !== 'update') return
+  if (busy) {
+    pendingGapUpdate = true
+    return
+  }
+  apply()
+}
+
+function showGapHelp() {
+  gapHelp.textContent = previousUnit === 'units'
+    ? '1 unit = width of the widest card (' + Math.round(unitWidth * 100) / 100 + ' px).'
+    : 'Adds space between cards by widening the ring.'
+}
+function syncButton() {
+  run.toggleAttribute('disabled', mode === 'idle')
+  run.textContent = mode === 'update' ? 'Update ring' : 'Create ring'
+  spin.toggleAttribute('disabled', mode !== 'update')
+}
+function apply() {
+  if (busy || mode === 'idle' || loadingValues || enterApplyScheduled) return
+  const countValue = readNumber(count)
+  const radiusValue = readNumber(radius)
+  if (!Number.isInteger(countValue) || countValue < 3 || countValue > 48 ||
+      !Number.isFinite(radiusValue) || radiusValue < 30 || radiusValue > 2000) {
+    status.textContent = 'Enter a count from 3 to 48 and a radius from 30 to 2,000 px.'
+    return
+  }
+  const gapValue = readNumber(gap)
+  if (!Number.isFinite(gapValue) || gapValue < 0 || gapValue > gapLimit()) {
+    status.textContent = 'Enter a gap between 0 and 2,000 px, or the equivalent in units.'
+    return
+  }
+  const [rotateX, rotateY, rotateZ] = axes.map(readNumber)
+  if (![rotateX, rotateY, rotateZ].every(value => Number.isFinite(value) && Math.abs(value) <= 360)) {
+    status.textContent = 'Enter rotation angles between −360° and 360°.'
+    return
+  }
+  busy = 'apply'
+  syncButton()
+  post({type:'apply', count: countValue, radius: radiusValue, gap: gapValue, gapUnit: previousUnit, rotateX, rotateY, rotateZ, ringId})
+}
+run.addEventListener('click', apply)
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.repeat || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      mode === 'idle' || busy || enterApplyScheduled) return
+
+  const path = event.composedPath()
+  if (!enterFields.some(control => path.includes(control))) return
+
+  // Let the focused field commit its typed value before applying the ring.
+  enterApplyScheduled = true
+  setTimeout(() => {
+    enterApplyScheduled = false
+    apply()
+  }, 0)
+}, { capture: true })
+spin.addEventListener('click', () => {
+  if (busy || mode !== 'update') return
+  const duration = readNumber(spinDuration)
+  if (!Number.isFinite(duration) || duration < 0.5 || duration > 30) {
+    status.textContent = 'Enter a duration from 0.5 to 30 seconds.'
+    return
+  }
+  busy = 'spin'
+  syncButton()
+  post({type: 'spin', axis: spinAxis.value, direction: spinDirection.value, duration})
+})
+for (const control of [count, radius, ...axes]) {
+  control.addEventListener('change', () => {
+    if (mode === 'update') apply()
+  })
+}
+gap.addEventListener('change', commitGap)
+gap.addEventListener('keydown', (event) => {
+  if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  event.preventDefault()
+  const direction = event.key === 'ArrowUp' ? 1 : -1
+  const increment = previousUnit === 'units' ? 0.01 : 1
+  const current = readNumber(gap)
+  const next = roundGap((Number.isFinite(current) ? current : 0) + direction * increment)
+  if (next === current) return
+  writeGap(next)
+  commitGap()
+})
+for (const select of [gapUnit, spinAxis, spinDirection]) {
+  select.addEventListener('keydown', (event) => {
+    const previous = event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+    const next = event.key === 'ArrowDown' || event.key === 'ArrowRight'
+    if ((!previous && !next) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    const index = select.selectedIndex + (previous ? -1 : 1)
+    if (!select.options[index]) return
+    select.selectedIndex = index
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+gapUnit.addEventListener('change', () => {
+  const nextUnit = gapUnit.value === 'units' ? 'units' : 'px'
+  if (loadingValues || nextUnit === previousUnit) return
+  const gapValue = readNumber(gap)
+  const converted = nextUnit === 'units' ? gapValue / unitWidth : gapValue * unitWidth
+  previousUnit = nextUnit
+  gap.max = String(gapLimit())
+  writeGap(roundGap(converted))
+  showGapHelp()
+  commitGap()
+})
+window.addEventListener('message', (event) => {
+  const message = event.data && event.data.pluginMessage
+  if (!message) return
+  if (message.type === 'selection') {
+    loadingValues = true
+    mode = message.mode
+    writeNumber(count, message.values.count)
+    writeNumber(radius, message.values.radius)
+    const nextRingId = message.ringId ?? null
+    const newRing = nextRingId !== ringId
+    if (newRing) pendingGapUpdate = false
+    ringId = nextRingId
+    unitWidth = message.unitWidth
+    if (!pendingGapUpdate) {
+      writeGap(message.values.gap)
+      previousUnit = message.values.gapUnit
+      gapUnit.value = previousUnit
+    }
+    gap.max = String(gapLimit())
+    writeNumber(axes[0], message.values.rotateX)
+    writeNumber(axes[1], message.values.rotateY)
+    writeNumber(axes[2], message.values.rotateZ)
+    if (newRing || busy !== 'apply') {
+      spinAxis.value = message.motion.axis
+      spinDirection.value = message.motion.direction
+      writeNumber(spinDuration, message.motion.duration)
+    }
+    spin.textContent = message.hasSpin ? 'Update spin' : 'Add spin'
+    showGapHelp()
+    status.textContent = message.text
+    loadingValues = false
+  } else if (message.type === 'result') {
+    busy = null
+    status.textContent = message.text
+    if (pendingGapUpdate) {
+      pendingGapUpdate = false
+      commitGap()
+    }
+  }
+  syncButton()
+})
+new ResizeObserver(() => {
+  const height = Math.ceil(document.getElementById('plugin-root').getBoundingClientRect().height)
+  if (height && height !== lastSize) {
+    lastSize = height
+    post({type:'resize', height})
+  }
+}).observe(document.getElementById('plugin-root'))
+post({type:'ready'})
+</script>
+</body>
+</html>
